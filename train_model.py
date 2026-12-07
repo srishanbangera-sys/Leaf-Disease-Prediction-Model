@@ -1,38 +1,29 @@
 import tensorflow as tf
 from tensorflow import keras
 from tensorflow.keras import layers
-import os
+from pathlib import Path
 import json
 
-DATASET_PATH = "dataset/Plantvillage"
+PROJECT_DIR = Path(__file__).resolve().parent
+DATASET_PATH = PROJECT_DIR / "dataset" / "Plantvillage"
+MODEL_DIR = PROJECT_DIR / "model"
 IMAGE_SIZE = (128, 128)
 BATCH_SIZE = 32
 EPOCHS = 10
 
 
-if not os.path.exists(DATASET_PATH):
-    print("ERROR: Dataset was not found.")
-    exit()
+if not DATASET_PATH.is_dir():
+    raise SystemExit(f"ERROR: Dataset directory was not found: {DATASET_PATH}")
 
 
-train_dataset = tf.keras.utils.image_dataset_from_directory(
-    DATASET_PATH,
+# Split the same shuffled file list once so training and validation do not overlap.
+train_dataset, validation_dataset = tf.keras.utils.image_dataset_from_directory(
+    str(DATASET_PATH),
     image_size=IMAGE_SIZE,
     validation_split=0.2,
-    subset="training",
+    subset="both",
     seed=123,
     shuffle=True,
-    batch_size=BATCH_SIZE
-)
-
-
-validation_dataset = tf.keras.utils.image_dataset_from_directory(
-    DATASET_PATH,
-    image_size=IMAGE_SIZE,
-    validation_split=0.2,
-    subset="validation",
-    seed=123,
-    shuffle=False,
     batch_size=BATCH_SIZE
 )
 
@@ -51,18 +42,7 @@ print("Number of classes:", num_classes)
 
 
 if num_classes < 2:
-    print("Error: Only one class was detected.")
-    print("Check your dataset folder structure.")
-    exit()
-
-
-# Save class names
-with open("model/class_names.json", "w") as file:
-    json.dump(
-        class_names,
-        file,
-        indent=4
-    )
+    raise SystemExit("ERROR: At least two dataset classes are required.")
 
 
 AUTOTUNE = tf.data.AUTOTUNE
@@ -146,9 +126,10 @@ history = model.fit(
 )
 
 
-# Save model
-model.save(
-    "model/plant_disease_model.keras"
-)
+# Write artifacts together only after training succeeds.
+MODEL_DIR.mkdir(exist_ok=True)
+model.save(str(MODEL_DIR / "plant_disease_model.keras"))
+with (MODEL_DIR / "class_names.json").open("w", encoding="utf-8") as file:
+    json.dump(class_names, file, indent=4)
 
-print("Model saved Successfully")
+print(f"Model saved to {MODEL_DIR}")
