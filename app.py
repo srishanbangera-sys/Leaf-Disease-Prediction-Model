@@ -15,6 +15,7 @@ import os
 
 # Import json to load the saved class names.
 import json
+from pathlib import Path
 
 
 # Create the Flask application.
@@ -28,14 +29,15 @@ UPLOAD_FOLDER = "static/uploads"
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 
-# Load the trained CNN model for prediction.
-model = tf.keras.models.load_model(
-    "model/leaf_disease_model.keras"
-)
+# Use the artifacts produced by train_model.py, regardless of the launch directory.
+MODEL_DIR = Path(__file__).resolve().parent / "model"
+model_path = MODEL_DIR / "plant_disease_model.keras"
+legacy_model_path = MODEL_DIR / "leaf_disease_model.keras"
+if not model_path.is_file() and legacy_model_path.is_file():
+    model_path = legacy_model_path
+model = tf.keras.models.load_model(str(model_path))
 
-
-# Load the disease class names saved during training.
-with open("model/class_names.json", "r") as file:
+with (MODEL_DIR / "class_names.json").open(encoding="utf-8") as file:
     class_names = json.load(file)
 
 
