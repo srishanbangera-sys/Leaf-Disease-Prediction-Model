@@ -1,4 +1,7 @@
 # Import Flask for creating the web application.
+from base64 import b64encode
+from io import BytesIO
+
 from flask import Flask, render_template, request
 
 # Import TensorFlow to load the trained CNN model.
@@ -8,10 +11,7 @@ import tensorflow as tf
 import numpy as np
 
 # Import PIL to open and process uploaded images.
-from PIL import Image
-
-# Import os to work with folders and file paths.
-import os
+from PIL import Image, ImageOps
 
 # Import json to load the saved class names.
 import json
@@ -20,13 +20,6 @@ from pathlib import Path
 
 # Create the Flask application.
 app = Flask(__name__)
-
-
-# Folder where uploaded images will be stored.
-UPLOAD_FOLDER = "static/uploads"
-
-# Create the folder if it does not already exist.
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 
 # Use the artifacts produced by train_model.py, regardless of the launch directory.
@@ -81,26 +74,21 @@ def predict():
 
     # Check whether an image was selected.
     if file is None or file.filename == "":
-        return "Please select an image."
+        return "Please select an image.", 400
 
-    # Create the path where the image will be saved.
-    image_path = os.path.join(
-        UPLOAD_FOLDER,
-        file.filename
-    )
-
-    # Save the uploaded image.
-    file.save(image_path)
-
-    # Open the saved image using PIL.
+    # Decode in memory and render a clean preview without storing uploads.
     try:
-        image = Image.open(image_path)
+        with Image.open(file.stream) as uploaded:
+            image = ImageOps.exif_transpose(uploaded).convert("RGB")
+            processed_image = preprocess_image(image)
+            image.thumbnail((640, 640))
+            image.info.clear()
+            preview = BytesIO()
+            image.save(preview, format="PNG")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return "Invalid image file.", 400
 
-    except Exception:
-        return "Invalid image file."
-
-    # Prepare the image for the CNN.
-    processed_image = preprocess_image(image)
+    image_path = "data:image/png;base64," + b64encode(preview.getvalue()).decode("ascii")
 
     # Get prediction probabilities from the CNN.
     predictions = model.predict(
