@@ -96,6 +96,11 @@ def predict():
         verbose=0
     )
 
+    # A stale label file or invalid model output must not produce a result.
+    if predictions.shape != (1, len(class_names)) or not np.isfinite(predictions).all():
+        app.logger.error("Model predictions do not match the configured classes or contain invalid values.")
+        return "Prediction is temporarily unavailable.", 503
+
     # Find the class with the highest probability.
     predicted_index = np.argmax(predictions[0])
 
