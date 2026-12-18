@@ -131,5 +131,5 @@ def predict():
 # Start Flask when this file is executed directly.
 if __name__ == "__main__":
 
-    # Run the Flask development server.
-    app.run(debug=True)
+    # Use Flask CLI --debug explicitly for local debugging.
+    app.run()
