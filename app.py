@@ -28,10 +28,19 @@ model_path = MODEL_DIR / "plant_disease_model.keras"
 legacy_model_path = MODEL_DIR / "leaf_disease_model.keras"
 if not model_path.is_file() and legacy_model_path.is_file():
     model_path = legacy_model_path
-model = tf.keras.models.load_model(str(model_path))
-
 with (MODEL_DIR / "class_names.json").open(encoding="utf-8") as file:
     class_names = json.load(file)
+
+# The training script writes an ordered list of distinct class-name strings.
+if (
+    not isinstance(class_names, list)
+    or len(class_names) < 2
+    or any(not isinstance(name, str) or not name.strip() for name in class_names)
+    or len(set(class_names)) != len(class_names)
+):
+    raise ValueError("model/class_names.json must contain at least two distinct, non-empty class names.")
+
+model = tf.keras.models.load_model(str(model_path))
 
 
 # Display the available classes.
